@@ -3,7 +3,6 @@ import { logger } from "@/lib/logger";
 
 const missingSupabaseError = { message: supabaseConfigError };
 
-
 export const checkStudent = async (email: string) => {
   if (!supabase) {
     return false;
@@ -66,50 +65,49 @@ export const signUp = async (
 export const createUserProfile = async (
   user: { id: string; email?: string | null },
   displayName = "New User",
-  studentEmail?: string,
   isStudent = false
 ) => {
   if (!supabase) {
     return { data: null, error: missingSupabaseError };
   }
 
-  const normalizedStudentEmail = studentEmail?.trim() || null;
-  
-  // Verify student status:
-  // 1. If isStudent is already true (passed from primary email check)
-  // 2. Or if normalizedStudentEmail is provided and its domain is whitelisted
-  let effectiveIsStudent = isStudent;
-  if (!effectiveIsStudent && normalizedStudentEmail) {
-    effectiveIsStudent = await checkStudent(normalizedStudentEmail);
-  }
-
-  const plan = effectiveIsStudent ? "student" : "free";
-  const effectiveStudentEmail = normalizedStudentEmail || (effectiveIsStudent ? user.email ?? null : null);
+  const plan = isStudent ? "student" : "free";
 
   logger.db("Supabase upsert user profile", {
     id: user.id,
     plan,
-    hasStudentEmail: Boolean(normalizedStudentEmail),
-    isStudent: effectiveIsStudent,
+    isStudent,
   });
 
-  const { data, error } = await supabase
-    .from("users")
-    .upsert({
-      id: user.id,
-      email: user.email,
-      display_name: displayName,
-      student_email: effectiveStudentEmail,
-      is_student: effectiveIsStudent,
-      plan,
-    })
-    .select()
-    .maybeSingle();
+  try {
+    const response = await fetch("/api/auth/profile", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        id: user.id,
+        email: user.email,
+        display_name: displayName,
+        student_email: null,
+        is_student: isStudent,
+        plan,
+      }),
+    });
 
-  if (error) logger.error("Supabase upsert user profile failed", { error });
-  else logger.info("Supabase upsert user profile succeeded", { id: data?.id });
+    const result = await response.json();
 
-  return { data, error };
+    if (!response.ok) {
+      logger.error("Supabase upsert user profile failed via API", { error: result.error });
+      return { data: null, error: { message: result.error || "Failed to create profile" } };
+    }
+
+    logger.info("Supabase upsert user profile succeeded via API", { id: result.data?.id });
+    return { data: result.data, error: null };
+  } catch (err) {
+    logger.error("Supabase upsert user profile failed via API", { error: err });
+    return { data: null, error: { message: "Internal server error" } };
+  }
 };
 
 export const getUserProfile = async (userId: string) => {
@@ -197,4 +195,51 @@ export const getCurrentUser = async () => {
   if (!supabase) return null;
   const { data: { user } } = await supabase.auth.getUser();
   return user;
+};
+
+export const getStudentProfile = async (userId: string) => {
+  if (!supabase) {
+    return { data: null, error: missingSupabaseError };
+  }
+
+  logger.db("Supabase get student profile", { userId });
+  const { data, error } = await supabase
+    .from("student_profiles")
+    .select("*")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) logger.error("Supabase get student profile failed", { error });
+  else if (!data) logger.warn("Supabase get student profile not found", { userId });
+  else logger.info("Supabase get student profile succeeded", { userId });
+
+  return { data, error };
+};
+
+export const updateStudentProfile = async (
+  userId: string,
+  updates: {
+    student_email?: string;
+    school_name?: string;
+    course_particulars?: string;
+    graduation_date?: string;
+  }
+) => {
+  if (!supabase) {
+    return { data: null, error: missingSupabaseError };
+  }
+
+  logger.db("Supabase update student profile", { userId, updates });
+  
+  // Need to upsert in case the profile doesn't exist
+  const { data, error } = await supabase
+    .from("student_profiles")
+    .upsert({ user_id: userId, ...updates }, { onConflict: "user_id" })
+    .select()
+    .maybeSingle();
+
+  if (error) logger.error("Supabase update student profile failed", { error });
+  else logger.info("Supabase update student profile succeeded", { userId });
+
+  return { data, error };
 };

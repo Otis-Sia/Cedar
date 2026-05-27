@@ -72,27 +72,7 @@ export default function Home() {
   const filteredTemplates = templatesList.slice(0, 3);
   const activePreview = templatesList.find((template) => template.id === selectedPreview) ?? null;
 
-  useEffect(() => {
-    const checkUser = async () => {
-      if (!supabase) return;
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        // Fetch role to determine redirect path
-        const { data: profile } = await supabase
-          .from("users")
-          .select("role")
-          .eq("id", user.id)
-          .maybeSingle();
-        
-        if (profile?.role === "admin") {
-          router.push("/admin/dashboard");
-        } else {
-          router.push("/dashboard");
-        }
-      }
-    };
-    checkUser();
-  }, [router]);
+
 
   useEffect(() => {
     if (selectedPreview) {
@@ -178,7 +158,7 @@ export default function Home() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             <div className="bg-white p-8 md:p-12 rounded-[24px] md:rounded-[32px] border border-black/5 hover:-translate-y-2 hover:shadow-[0_30px_60px_rgba(0,0,0,0.05)] transition-all duration-300">
               <div className="w-16 h-16 bg-cedar-alabaster rounded-2xl mb-8 flex items-center justify-center text-2xl">
-                ✒️
+                <span className="material-symbols-outlined">draw</span>
               </div>
               <h3 className="font-headline text-2xl font-bold mb-4 text-cedar-midnight">
                 Bespoke Design
@@ -189,7 +169,7 @@ export default function Home() {
             </div>
             <div className="bg-white p-12 rounded-[32px] border border-black/5 hover:-translate-y-2 hover:shadow-[0_30px_60px_rgba(0,0,0,0.05)] transition-all duration-300">
               <div className="w-16 h-16 bg-cedar-alabaster rounded-2xl mb-8 flex items-center justify-center text-2xl">
-                ☁️
+                <span className="material-symbols-outlined">cloud</span>
               </div>
               <h3 className="font-headline text-2xl font-bold mb-4 text-cedar-midnight">
                 Concierge Hosting
@@ -200,7 +180,7 @@ export default function Home() {
             </div>
             <div className="bg-white p-12 rounded-[32px] border border-black/5 hover:-translate-y-2 hover:shadow-[0_30px_60px_rgba(0,0,0,0.05)] transition-all duration-300">
               <div className="w-16 h-16 bg-cedar-alabaster rounded-2xl mb-8 flex items-center justify-center text-2xl">
-                📱
+                <span className="material-symbols-outlined">smartphone</span>
               </div>
               <h3 className="font-headline text-2xl font-bold mb-4 text-cedar-midnight">
                 Fluid Layouts
@@ -211,7 +191,7 @@ export default function Home() {
             </div>
             <div className="bg-white p-12 rounded-[32px] border border-black/5 hover:-translate-y-2 hover:shadow-[0_30px_60px_rgba(0,0,0,0.05)] transition-all duration-300">
               <div className="w-16 h-16 bg-cedar-alabaster rounded-2xl mb-8 flex items-center justify-center text-2xl">
-                🔄
+                <span className="material-symbols-outlined">sync</span>
               </div>
               <h3 className="font-headline text-2xl font-bold mb-4 text-cedar-midnight">
                 Seamless Updates

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { getUserProfile, updateUserProfile } from "@/services/auth.service";
+import { getUserProfile, updateUserProfile, getStudentProfile, updateStudentProfile } from "@/services/auth.service";
 import { supabase } from "@/lib/supabaseClient";
 import { uploadFile, getPublicUrl, saveMediaAsset } from "@/services/media.service";
 import { motion, AnimatePresence } from "motion/react";
@@ -17,10 +17,11 @@ type UserProfile = {
   github: string | null;
   avatar_url: string | null;
   profile_picture_url: string | null;
+  role: string | null;
 };
 
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<"profile" | "socials">("profile");
+  const [activeTab, setActiveTab] = useState<"profile" | "socials" | "student">("profile");
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -37,6 +38,12 @@ export default function SettingsPage() {
   const [website, setWebsite] = useState("");
   const [linkedin, setLinkedin] = useState("");
   const [github, setGithub] = useState("");
+
+  // Student form states
+  const [studentEmail, setStudentEmail] = useState("");
+  const [schoolName, setSchoolName] = useState("");
+  const [courseParticulars, setCourseParticulars] = useState("");
+  const [graduationDate, setGraduationDate] = useState("");
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -67,6 +74,16 @@ export default function SettingsPage() {
           setWebsite(data.website || "");
           setLinkedin(data.linkedin || "");
           setGithub(data.github || "");
+
+          if (data.role !== "business") {
+            const { data: studentData } = await getStudentProfile(uid);
+            if (studentData) {
+              setStudentEmail(studentData.student_email || "");
+              setSchoolName(studentData.school_name || "");
+              setCourseParticulars(studentData.course_particulars || "");
+              setGraduationDate(studentData.graduation_date || "");
+            }
+          }
         }
       } catch (err) {
         console.error("[Settings] Unexpected error loading profile:", err);
@@ -85,31 +102,46 @@ export default function SettingsPage() {
     setSaving(true);
     setMessage(null);
 
-    const displayName = `${firstName} ${lastName}`.trim();
-    const updates = {
-      display_name: displayName,
-      bio,
-      location,
-      website,
-      linkedin,
-      github,
-    };
+    if (activeTab === "student") {
+      const { error: studentError } = await updateStudentProfile(profile.id, {
+        student_email: studentEmail,
+        school_name: schoolName,
+        course_particulars: courseParticulars,
+        graduation_date: graduationDate || undefined,
+      });
 
-    const { data, error } = await updateUserProfile(profile.id, updates);
-
-    if (error) {
-      setMessage({ type: "error", text: "Failed to update profile. Please try again." });
+      if (studentError) {
+        setMessage({ type: "error", text: "Failed to update student profile. Please try again." });
+      } else {
+        setMessage({ type: "success", text: "Student profile updated successfully!" });
+      }
     } else {
-      setMessage({ type: "success", text: "Profile updated successfully!" });
-      setProfile(data);
-      // Update local storage too
-      const userData = localStorage.getItem("cedar:auth-user");
-      if (userData) {
-        const parsed = JSON.parse(userData);
-        localStorage.setItem("cedar:auth-user", JSON.stringify({
-          ...parsed,
-          displayName,
-        }));
+      const displayName = `${firstName} ${lastName}`.trim();
+      const updates = {
+        display_name: displayName,
+        bio,
+        location,
+        website,
+        linkedin,
+        github,
+      };
+
+      const { data, error } = await updateUserProfile(profile.id, updates);
+
+      if (error) {
+        setMessage({ type: "error", text: "Failed to update profile. Please try again." });
+      } else {
+        setMessage({ type: "success", text: "Profile updated successfully!" });
+        setProfile(data);
+        // Update local storage too
+        const userData = localStorage.getItem("cedar:auth-user");
+        if (userData) {
+          const parsed = JSON.parse(userData);
+          localStorage.setItem("cedar:auth-user", JSON.stringify({
+            ...parsed,
+            displayName,
+          }));
+        }
       }
     }
     setSaving(false);
@@ -225,6 +257,20 @@ export default function SettingsPage() {
               <span className="material-symbols-outlined text-[18px] md:text-[20px]">share</span>
               Socials
             </button>
+            {profile?.role !== "business" && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("student")}
+                className={`flex-1 md:flex-none flex items-center justify-center md:justify-start gap-3 px-4 md:px-6 py-3 md:py-4 rounded-xl font-bold text-xs md:text-sm transition-all ${
+                  activeTab === "student"
+                    ? "bg-white shadow-md text-cedar-forest md:bg-cedar-forest md:text-white md:shadow-lg md:-translate-y-0.5"
+                    : "text-cedar-slate hover:bg-white/50 hover:text-cedar-midnight"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px] md:text-[20px]">school</span>
+                Student
+              </button>
+            )}
           </nav>
         </aside>
 
@@ -423,6 +469,61 @@ export default function SettingsPage() {
                           className="w-full p-4 rounded-2xl border border-black/10 bg-cedar-alabaster/30 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/5 transition-all"
                         />
                       </div>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
+              {activeTab === "student" && profile?.role !== "business" && (
+                <motion.div
+                  key="student"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  className="bg-white rounded-3xl md:rounded-[2rem] p-5 sm:p-8 md:p-10 border border-black/5 shadow-sm space-y-8"
+                >
+                  <div className="space-y-6">
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-cedar-midnight uppercase tracking-widest px-1">Student Email</label>
+                      <input
+                        type="email"
+                        value={studentEmail}
+                        onChange={(e) => setStudentEmail(e.target.value)}
+                        placeholder="e.g. you@university.edu"
+                        className="w-full p-4 rounded-2xl border border-black/10 bg-cedar-alabaster/30 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/5 transition-all"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-cedar-midnight uppercase tracking-widest px-1">School Name</label>
+                      <input
+                        type="text"
+                        value={schoolName}
+                        onChange={(e) => setSchoolName(e.target.value)}
+                        placeholder="e.g. University of Science"
+                        className="w-full p-4 rounded-2xl border border-black/10 bg-cedar-alabaster/30 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/5 transition-all"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-cedar-midnight uppercase tracking-widest px-1">Course Particulars</label>
+                      <input
+                        type="text"
+                        value={courseParticulars}
+                        onChange={(e) => setCourseParticulars(e.target.value)}
+                        placeholder="e.g. B.Sc. Computer Science"
+                        className="w-full p-4 rounded-2xl border border-black/10 bg-cedar-alabaster/30 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/5 transition-all"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-cedar-midnight uppercase tracking-widest px-1">Graduation Date</label>
+                      <input
+                        type="date"
+                        value={graduationDate}
+                        onChange={(e) => setGraduationDate(e.target.value)}
+                        className="w-full p-4 rounded-2xl border border-black/10 bg-cedar-alabaster/30 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/5 transition-all"
+                      />
                     </div>
                   </div>
                 </motion.div>

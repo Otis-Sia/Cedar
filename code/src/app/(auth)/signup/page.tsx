@@ -7,7 +7,6 @@ import { checkStudent, createUserProfile, signUp } from "@/services/auth.service
 
 export default function SignupPage() {
   const [email, setEmail] = useState("");
-  const [studentEmail, setStudentEmail] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [password, setPassword] = useState("");
@@ -62,7 +61,7 @@ export default function SignupPage() {
       const profileResult = await createUserProfile(
         user,
         fullName || "New User",
-        studentEmail,
+        undefined,
         isStudent
       );
       const profileErrorCode =
@@ -84,7 +83,7 @@ export default function SignupPage() {
 
       const redirectTarget =
         new URLSearchParams(window.location.search).get("redirect") ||
-        "/dashboard";
+        "/onboarding/role";
       router.push(redirectTarget);
       return;
     }
@@ -232,22 +231,6 @@ export default function SignupPage() {
               />
             </div>
 
-            <div>
-              <label
-                className="block text-xs font-bold text-cedar-midnight uppercase tracking-widest mb-2"
-                htmlFor="studentEmail"
-              >
-                Student Email (optional)
-              </label>
-              <input
-                id="studentEmail"
-                type="email"
-                placeholder="Student Email (optional)"
-                value={studentEmail}
-                onChange={(e) => setStudentEmail(e.target.value)}
-                className="w-full p-4 rounded-xl border border-black/10 bg-cedar-alabaster/50 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/10 transition-all text-cedar-midnight"
-              />
-            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>

@@ -152,7 +152,7 @@ export const getSecureFileUrl = async (path: string, bucket = "User_Uploads", ex
 };
 
 // ----------------------------------------------------
-// THE CORRECT WAY ✅ : Query Database -> Generate URLs
+// THE CORRECT WAY: Query Database -> Generate URLs
 // ----------------------------------------------------
 
 export const getProjectAssets = async (projectId: string) => {

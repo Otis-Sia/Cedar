@@ -50,12 +50,12 @@ export default function LoginPage() {
       if (supabase) {
         const { data: userData } = await supabase
           .from("users")
-          .select("is_student, onboarding_completed")
+          .select("is_student, onboarding_completed, role")
           .eq("id", user.id)
           .maybeSingle();
 
-        if (userData?.is_student && !userData.onboarding_completed) {
-          router.push("/onboarding/student");
+        if (userData && !userData.onboarding_completed && userData.role !== 'admin') {
+          router.push("/onboarding/role");
           return;
         }
       }
