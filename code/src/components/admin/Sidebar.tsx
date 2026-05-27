@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Users, BadgeDollarSign, School } from "lucide-react";
+import { LayoutDashboard, Users, BadgeDollarSign, School, LayoutTemplate } from "lucide-react";
 
 const navigation = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/users", label: "Users", icon: Users },
+  { href: "/admin/templates", label: "Templates", icon: LayoutTemplate },
   { href: "/admin/subscriptions", label: "Subscriptions", icon: BadgeDollarSign },
   { href: "/admin/students", label: "Student Verification", icon: School },
 ];
