@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { LocationAutocomplete } from "@/components/LocationAutocomplete";
 import { UniversityAutocomplete } from "@/components/UniversityAutocomplete";
 
-export default function DetailsSelectionPage() {
+function DetailsSelectionContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const roleParam = searchParams.get("role");
@@ -348,5 +348,17 @@ export default function DetailsSelectionPage() {
         </motion.div>
       </div>
     </div>
+  );
+}
+
+export default function DetailsSelectionPage() {
+  return (
+    <React.Suspense fallback={
+      <div className="flex min-h-screen bg-cedar-alabaster items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-4 border-cedar-bronze/30 border-t-cedar-bronze animate-spin"></div>
+      </div>
+    }>
+      <DetailsSelectionContent />
+    </React.Suspense>
   );
 }
