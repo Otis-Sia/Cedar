@@ -61,7 +61,6 @@ export default function SignupPage() {
       const profileResult = await createUserProfile(
         user,
         fullName || "New User",
-        undefined,
         isStudent
       );
       const profileErrorCode =
