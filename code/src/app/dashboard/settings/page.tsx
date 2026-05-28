@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { getUserProfile, updateUserProfile, getStudentProfile, updateStudentProfile } from "@/services/auth.service";
+import { getUserProfile, updateUserProfile, getStudentProfile, updateStudentProfile, getBusinessProfile, updateBusinessProfile } from "@/services/auth.service";
 import { supabase } from "@/lib/supabaseClient";
 import { uploadFile, getPublicUrl, saveMediaAsset } from "@/services/media.service";
 import { motion, AnimatePresence } from "motion/react";
+import { LocationAutocomplete } from "@/components/LocationAutocomplete";
+import { UniversityAutocomplete } from "@/components/UniversityAutocomplete";
 
 type UserProfile = {
   id: string;
@@ -21,7 +23,7 @@ type UserProfile = {
 };
 
 export default function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<"profile" | "socials" | "student">("profile");
+  const [activeTab, setActiveTab] = useState<"profile" | "socials" | "student" | "business">("profile");
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -44,6 +46,10 @@ export default function SettingsPage() {
   const [schoolName, setSchoolName] = useState("");
   const [courseParticulars, setCourseParticulars] = useState("");
   const [graduationDate, setGraduationDate] = useState("");
+
+  // Business form states
+  const [industryType, setIndustryType] = useState("");
+  const [businessType, setBusinessType] = useState("");
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -83,6 +89,12 @@ export default function SettingsPage() {
               setCourseParticulars(studentData.course_particulars || "");
               setGraduationDate(studentData.graduation_date || "");
             }
+          } else if (data.role === "business") {
+            const { data: businessData } = await getBusinessProfile(uid);
+            if (businessData) {
+              setIndustryType(businessData.industry_type || "");
+              setBusinessType(businessData.business_type || "");
+            }
           }
         }
       } catch (err) {
@@ -114,6 +126,17 @@ export default function SettingsPage() {
         setMessage({ type: "error", text: "Failed to update student profile. Please try again." });
       } else {
         setMessage({ type: "success", text: "Student profile updated successfully!" });
+      }
+    } else if (activeTab === "business") {
+      const { error: businessError } = await updateBusinessProfile(profile.id, {
+        industry_type: industryType,
+        business_type: businessType,
+      });
+
+      if (businessError) {
+        setMessage({ type: "error", text: "Failed to update business profile. Please try again." });
+      } else {
+        setMessage({ type: "success", text: "Business profile updated successfully!" });
       }
     } else {
       const displayName = `${firstName} ${lastName}`.trim();
@@ -271,6 +294,20 @@ export default function SettingsPage() {
                 Student
               </button>
             )}
+            {profile?.role === "business" && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("business")}
+                className={`flex-1 md:flex-none flex items-center justify-center md:justify-start gap-3 px-4 md:px-6 py-3 md:py-4 rounded-xl font-bold text-xs md:text-sm transition-all ${
+                  activeTab === "business"
+                    ? "bg-white shadow-md text-cedar-forest md:bg-cedar-forest md:text-white md:shadow-lg md:-translate-y-0.5"
+                    : "text-cedar-slate hover:bg-white/50 hover:text-cedar-midnight"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px] md:text-[20px]">domain</span>
+                Business
+              </button>
+            )}
           </nav>
         </aside>
 
@@ -392,12 +429,10 @@ export default function SettingsPage() {
 
                   <div className="space-y-2">
                     <label className="text-xs font-bold text-cedar-midnight uppercase tracking-widest px-1">Location</label>
-                    <input
-                      type="text"
-                      value={location}
-                      onChange={(e) => setLocation(e.target.value)}
+                    <LocationAutocomplete
                       placeholder="e.g. Nairobi, Kenya"
-                      className="w-full p-4 rounded-2xl border border-black/10 bg-cedar-alabaster/30 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/5 transition-all"
+                      defaultValue={location}
+                      onSelect={(loc) => setLocation(loc ? `${loc.name}, ${loc.country}` : '')}
                     />
                   </div>
 
@@ -496,12 +531,10 @@ export default function SettingsPage() {
 
                     <div className="space-y-2">
                       <label className="text-xs font-bold text-cedar-midnight uppercase tracking-widest px-1">School Name</label>
-                      <input
-                        type="text"
-                        value={schoolName}
-                        onChange={(e) => setSchoolName(e.target.value)}
+                      <UniversityAutocomplete
                         placeholder="e.g. University of Science"
-                        className="w-full p-4 rounded-2xl border border-black/10 bg-cedar-alabaster/30 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/5 transition-all"
+                        defaultValue={schoolName}
+                        onSelect={(val) => setSchoolName(val || "")}
                       />
                     </div>
 
@@ -522,6 +555,40 @@ export default function SettingsPage() {
                         type="date"
                         value={graduationDate}
                         onChange={(e) => setGraduationDate(e.target.value)}
+                        min={new Date().toISOString().split('T')[0]}
+                        className="w-full p-4 rounded-2xl border border-black/10 bg-cedar-alabaster/30 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/5 transition-all"
+                      />
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
+              {activeTab === "business" && profile?.role === "business" && (
+                <motion.div
+                  key="business"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  className="bg-white rounded-3xl md:rounded-[2rem] p-5 sm:p-8 md:p-10 border border-black/5 shadow-sm space-y-8"
+                >
+                  <div className="space-y-6">
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-cedar-midnight uppercase tracking-widest px-1">Industry Type</label>
+                      <input
+                        type="text"
+                        value={industryType}
+                        onChange={(e) => setIndustryType(e.target.value)}
+                        placeholder="e.g. Graphic Design, Tech, Architecture"
+                        className="w-full p-4 rounded-2xl border border-black/10 bg-cedar-alabaster/30 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/5 transition-all"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-cedar-midnight uppercase tracking-widest px-1">Business Type</label>
+                      <input
+                        type="text"
+                        value={businessType}
+                        onChange={(e) => setBusinessType(e.target.value)}
+                        placeholder="e.g. LLC, Sole Proprietorship, Agency"
                         className="w-full p-4 rounded-2xl border border-black/10 bg-cedar-alabaster/30 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/5 transition-all"
                       />
                     </div>

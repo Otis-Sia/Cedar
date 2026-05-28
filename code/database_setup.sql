@@ -85,3 +85,22 @@ FOR ALL
 TO authenticated 
 USING (auth.uid() = user_id)
 WITH CHECK (auth.uid() = user_id);
+
+-- 11. Create business_profiles table
+CREATE TABLE IF NOT EXISTS business_profiles (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES users(id) UNIQUE,
+    industry_type TEXT,
+    business_type TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- 12. Enable RLS on business_profiles and create policy
+ALTER TABLE business_profiles ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users can manage their own business profile" 
+ON business_profiles 
+FOR ALL 
+TO authenticated 
+USING (auth.uid() = user_id)
+WITH CHECK (auth.uid() = user_id);

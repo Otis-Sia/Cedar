@@ -34,8 +34,8 @@ export default function RoleSelectionPage() {
         return;
       }
       
-      // Navigate to details collection
-      router.push("/onboarding/details");
+      // Navigate to details collection with role param
+      router.push(`/onboarding/details?role=${role}`);
     } else {
       // Redirect to login if not authenticated
       router.push("/login");

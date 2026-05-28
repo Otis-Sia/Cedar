@@ -243,3 +243,48 @@ export const updateStudentProfile = async (
 
   return { data, error };
 };
+
+export const getBusinessProfile = async (userId: string) => {
+  if (!supabase) {
+    return { data: null, error: missingSupabaseError };
+  }
+
+  logger.db("Supabase get business profile", { userId });
+  const { data, error } = await supabase
+    .from("business_profiles")
+    .select("*")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (error) logger.error("Supabase get business profile failed", { error });
+  else if (!data) logger.warn("Supabase get business profile not found", { userId });
+  else logger.info("Supabase get business profile succeeded", { userId });
+
+  return { data, error };
+};
+
+export const updateBusinessProfile = async (
+  userId: string,
+  updates: {
+    industry_type?: string;
+    business_type?: string;
+  }
+) => {
+  if (!supabase) {
+    return { data: null, error: missingSupabaseError };
+  }
+
+  logger.db("Supabase update business profile", { userId, updates });
+  
+  // Need to upsert in case the profile doesn't exist
+  const { data, error } = await supabase
+    .from("business_profiles")
+    .upsert({ user_id: userId, ...updates }, { onConflict: "user_id" })
+    .select()
+    .maybeSingle();
+
+  if (error) logger.error("Supabase update business profile failed", { error });
+  else logger.info("Supabase update business profile succeeded", { userId });
+
+  return { data, error };
+};

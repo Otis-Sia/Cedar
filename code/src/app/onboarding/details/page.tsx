@@ -1,15 +1,22 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import { supabase } from "@/lib/supabaseClient";
+import { LocationAutocomplete } from "@/components/LocationAutocomplete";
+import { UniversityAutocomplete } from "@/components/UniversityAutocomplete";
 
 export default function DetailsSelectionPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const roleParam = searchParams.get("role");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [name, setName] = useState("");
-  const [role, setRole] = useState<string | null>(null);
+  const [location, setLocation] = useState("");
+  const [industryType, setIndustryType] = useState("");
+  const [businessType, setBusinessType] = useState("");
+  const [role, setRole] = useState<string | null>(roleParam);
   const [isLoading, setIsLoading] = useState(true);
 
   const [isStudent, setIsStudent] = useState(false);
@@ -18,7 +25,6 @@ export default function DetailsSelectionPage() {
     school_name: "",
     course_particulars: "",
     graduation_date: "",
-    location: "",
   });
 
   const handleStudentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -41,7 +47,10 @@ export default function DetailsSelectionPage() {
 
         if (userData) {
           setName(userData.display_name || userData.full_name || "");
-          setRole(userData.role);
+          // Use URL param as primary source, fall back to DB role
+          if (!roleParam) {
+            setRole(userData.role);
+          }
           setIsStudent(userData.is_student || false);
         }
       } else {
@@ -77,13 +86,27 @@ export default function DetailsSelectionPage() {
         }
       }
 
+      if (role === 'business') {
+        const { error: businessError } = await supabase.from("business_profiles").upsert({
+          user_id: session.user.id,
+          industry_type: industryType,
+          business_type: businessType,
+        }, { onConflict: "user_id" });
+
+        if (businessError) {
+          console.error("Failed to save business profile:", businessError);
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
       // Update name, student flag, location, and set onboarding as completed
       const { error } = await supabase
         .from("users")
         .update({ 
           display_name: name,
           is_student: isStudent,
-          location: isStudent ? studentForm.location : undefined,
+          location: location,
           onboarding_completed: true 
         })
         .eq("id", session.user.id);
@@ -113,9 +136,11 @@ export default function DetailsSelectionPage() {
     );
   }
 
-  const isFormValid = isStudent 
-    ? name.trim() && studentForm.student_email.trim() && studentForm.school_name.trim()
-    : name.trim();
+  const isFormValid = role === 'business'
+    ? name.trim() && location.trim() && industryType.trim() && businessType.trim()
+    : isStudent 
+      ? name.trim() && studentForm.student_email.trim() && studentForm.school_name.trim() && studentForm.course_particulars.trim() && studentForm.graduation_date.trim() && location.trim()
+      : name.trim() && location.trim();
 
   return (
     <div className="flex flex-col min-h-screen bg-cedar-alabaster items-center justify-center p-6 md:p-12 text-cedar-midnight antialiased font-body py-12">
@@ -130,10 +155,10 @@ export default function DetailsSelectionPage() {
               Step 2 of 2
             </span>
             <h1 className="font-headline text-4xl font-bold text-cedar-midnight mb-4">
-              Confirm your details
+              {role === 'business' ? 'Business Details' : 'Confirm your details'}
             </h1>
             <p className="text-cedar-slate text-sm">
-              Almost done! What should we call you {role === 'business' ? 'or your business' : ''}?
+              {role === 'business' ? 'Tell us about your company.' : 'Almost done! What should we call you?'}
             </p>
           </motion.div>
         </div>
@@ -163,6 +188,59 @@ export default function DetailsSelectionPage() {
               />
             </div>
 
+            <div>
+              <label
+                className="block text-xs font-bold text-cedar-midnight uppercase tracking-widest mb-2"
+                htmlFor="location"
+              >
+                {role === 'business' ? 'Business Location' : 'Location'}
+              </label>
+              <LocationAutocomplete
+                placeholder="City, Country"
+                defaultValue={location}
+                onSelect={(loc) => setLocation(loc ? `${loc.name}, ${loc.country}` : '')}
+              />
+            </div>
+
+            {role === 'business' && (
+              <div className="space-y-6">
+                <div>
+                  <label
+                    className="block text-xs font-bold text-cedar-midnight uppercase tracking-widest mb-2"
+                    htmlFor="industry"
+                  >
+                    Industry
+                  </label>
+                  <input
+                    id="industry"
+                    type="text"
+                    required={role === 'business'}
+                    value={industryType}
+                    onChange={(e) => setIndustryType(e.target.value)}
+                    className="w-full p-4 rounded-xl border border-black/10 bg-cedar-alabaster/50 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/10 transition-all text-cedar-midnight"
+                    placeholder="e.g. Graphic Design, Tech, Architecture"
+                  />
+                </div>
+                <div>
+                  <label
+                    className="block text-xs font-bold text-cedar-midnight uppercase tracking-widest mb-2"
+                    htmlFor="businessType"
+                  >
+                    Business Type
+                  </label>
+                  <input
+                    id="businessType"
+                    type="text"
+                    required={role === 'business'}
+                    value={businessType}
+                    onChange={(e) => setBusinessType(e.target.value)}
+                    className="w-full p-4 rounded-xl border border-black/10 bg-cedar-alabaster/50 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/10 transition-all text-cedar-midnight"
+                    placeholder="e.g. LLC, Sole Proprietorship, Agency"
+                  />
+                </div>
+              </div>
+            )}
+
             {role !== 'business' && (
               <div className="flex items-center gap-3 py-2 border-t border-black/5">
                 <button
@@ -187,7 +265,7 @@ export default function DetailsSelectionPage() {
             )}
 
             <AnimatePresence>
-              {isStudent && (
+              {isStudent && role !== 'business' && (
                 <motion.div
                   initial={{ opacity: 0, height: 0, overflow: "hidden" }}
                   animate={{ opacity: 1, height: "auto" }}
@@ -202,7 +280,7 @@ export default function DetailsSelectionPage() {
                     <input
                       name="student_email"
                       type="email"
-                      required={isStudent}
+                      required={isStudent && role !== 'business'}
                       value={studentForm.student_email}
                       onChange={handleStudentChange}
                       className="w-full p-4 rounded-xl border border-black/10 bg-cedar-alabaster/50 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/10 transition-all text-cedar-midnight"
@@ -214,14 +292,10 @@ export default function DetailsSelectionPage() {
                     <label className="block text-xs font-bold text-cedar-midnight uppercase tracking-widest mb-2">
                       School Name
                     </label>
-                    <input
-                      name="school_name"
-                      type="text"
-                      required={isStudent}
-                      value={studentForm.school_name}
-                      onChange={handleStudentChange}
-                      className="w-full p-4 rounded-xl border border-black/10 bg-cedar-alabaster/50 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/10 transition-all text-cedar-midnight"
+                    <UniversityAutocomplete
                       placeholder="University of Science"
+                      defaultValue={studentForm.school_name}
+                      onSelect={(val) => setStudentForm({ ...studentForm, school_name: val || "" })}
                     />
                   </div>
 
@@ -232,7 +306,7 @@ export default function DetailsSelectionPage() {
                     <input
                       name="course_particulars"
                       type="text"
-                      required={isStudent}
+                      required={isStudent && role !== 'business'}
                       value={studentForm.course_particulars}
                       onChange={handleStudentChange}
                       className="w-full p-4 rounded-xl border border-black/10 bg-cedar-alabaster/50 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/10 transition-all text-cedar-midnight"
@@ -247,27 +321,15 @@ export default function DetailsSelectionPage() {
                     <input
                       name="graduation_date"
                       type="date"
-                      required={isStudent}
+                      required={isStudent && role !== 'business'}
                       value={studentForm.graduation_date}
                       onChange={handleStudentChange}
+                      min={new Date().toISOString().split('T')[0]}
                       className="w-full p-4 rounded-xl border border-black/10 bg-cedar-alabaster/50 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/10 transition-all text-cedar-midnight"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-cedar-midnight uppercase tracking-widest mb-2">
-                      Location
-                    </label>
-                    <input
-                      name="location"
-                      type="text"
-                      required={isStudent}
-                      value={studentForm.location}
-                      onChange={handleStudentChange}
-                      className="w-full p-4 rounded-xl border border-black/10 bg-cedar-alabaster/50 font-body text-base outline-none focus:border-cedar-bronze focus:ring-4 focus:ring-cedar-bronze/10 transition-all text-cedar-midnight"
-                      placeholder="City, Country"
-                    />
-                  </div>
+
                 </motion.div>
               )}
             </AnimatePresence>
