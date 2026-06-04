@@ -65,7 +65,7 @@ export function generateConfig(theme: Theme, seed: number): GenerationConfig {
   if (theme.hasProjects) {
     components.push(seededPick(PROJECT_LAYOUTS, seed, 3));
   }
-  if (theme.experience && theme.experience.length > 2) {
+  if (theme.experienceCount && theme.experienceCount > 2) {
     components.push(seededPick(TIMELINE_STYLES, seed, 4));
   }
   if (theme.personality.technicalDepth > 0.5 || theme.personality.creativity > 0.6) {

@@ -49,6 +49,7 @@ export interface Theme {
   role: string; 
   personality: PersonalityScore;
   hasProjects: boolean;
+  experienceCount?: number;
 }
 
 export type TonalTheme = 'minimalist-monochrome' | 'high-contrast-bold' | 'soft-editorial';

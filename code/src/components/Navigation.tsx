@@ -14,22 +14,27 @@ export default function Navigation() {
 
   useEffect(() => {
     async function getInitialAuth() {
-      const currentUser = await getCurrentUser();
-      setUser(currentUser);
-      
-      if (currentUser && supabase) {
-        // Fetch role if user exists
-        const { data } = await supabase
-          .from("users")
-          .select("role")
-          .eq("id", currentUser.id)
-          .maybeSingle();
+      try {
+        const currentUser = await getCurrentUser();
+        setUser(currentUser);
         
-        if (data?.role) {
-          setRole(data.role);
+        if (currentUser && supabase) {
+          // Fetch role if user exists
+          const { data } = await supabase
+            .from("users")
+            .select("role")
+            .eq("id", currentUser.id)
+            .maybeSingle();
+          
+          if (data?.role) {
+            setRole(data.role);
+          }
         }
+      } catch (error) {
+        console.error("Error fetching initial auth:", error);
+      } finally {
+        setIsLoading(false);
       }
-      setIsLoading(false);
     }
 
     getInitialAuth();
@@ -40,18 +45,23 @@ export default function Navigation() {
     }
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      setUser(session?.user || null);
-      if (session?.user && supabase) {
-        const { data } = await supabase
-          .from("users")
-          .select("role")
-          .eq("id", session.user.id)
-          .maybeSingle();
-        setRole(data?.role || "user");
-      } else {
-        setRole("user");
+      try {
+        setUser(session?.user || null);
+        if (session?.user && supabase) {
+          const { data } = await supabase
+            .from("users")
+            .select("role")
+            .eq("id", session.user.id)
+            .maybeSingle();
+          setRole(data?.role || "user");
+        } else {
+          setRole("user");
+        }
+      } catch (error) {
+        console.error("Error in auth state change:", error);
+      } finally {
+        setIsLoading(false);
       }
-      setIsLoading(false);
     });
 
     return () => {
